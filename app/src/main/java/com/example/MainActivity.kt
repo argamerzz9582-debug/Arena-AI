@@ -313,16 +313,16 @@ class MainActivity : ComponentActivity() {
                     when {
                         !online -> OfflineScreen(
                             onRetryClick = {
+                                // Recomposes the WebView branch, which reloads the site.
                                 isOnlineState.value = isHasNetworkConnection(this@MainActivity)
-                                webView?.reload()
                             }
                         )
 
                         mainFrameError != null -> LoadErrorScreen(
                             failedUrl = mainFrameError,
                             onRetryClick = {
+                                // Recomposes the WebView branch, which reloads the site.
                                 mainFrameError = null
-                                webView?.reload()
                             }
                         )
 
