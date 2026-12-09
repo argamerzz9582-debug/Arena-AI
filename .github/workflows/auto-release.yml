@@ -128,7 +128,14 @@ jobs:
             echo "Signing keystore found: building the signed release APK."
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
             export KEYSTORE_PATH="$PWD/my-upload-key.jks"
-            ./gradlew assembleRelease --no-daemon --stacktrace
+            if ! ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/build-release.log 2>&1; then
+              cat /tmp/build-release.log
+              grep -n -E '^e: |error:|FAILURE|What went wrong|OutOfMemory|Caused by|Exception' /tmp/build-release.log | tail -n 30 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done || true
+              exit 1
+            fi
+            cat /tmp/build-release.log
             REL_APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
             [[ -n "$REL_APK" ]] || { echo "::error::Release APK not found."; exit 1; }
           }
@@ -136,7 +143,14 @@ jobs:
           build_debug() {
             echo "Building the debug APK."
             ensure_debug_keystore
-            ./gradlew assembleDebug --no-daemon --stacktrace
+            if ! ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/build-debug.log 2>&1; then
+              cat /tmp/build-debug.log
+              grep -n -E '^e: |error:|FAILURE|What went wrong|OutOfMemory|Caused by|Exception' /tmp/build-debug.log | tail -n 30 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done || true
+              exit 1
+            fi
+            cat /tmp/build-debug.log
             DBG_APK="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
             [[ -n "$DBG_APK" ]] || { echo "::error::Debug APK not found."; exit 1; }
           }
