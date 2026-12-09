@@ -60,6 +60,12 @@ body.
 - `LoadErrorScreen` replaces content even when the failure was a non-HTTPS
   scheme handed to another app (the system browser case already returns
   before `onReceivedError` can fire, so this is fine).
+- `GreetingScreenshotTest` compares against `src/test/screenshots/greeting.png`,
+  captured for the pre-Ultra OfflineScreen. It will fail until the golden is
+  re-recorded with `./gradlew recordRoborazziDebug` on a machine with the SDK;
+  the PNG is not regenerated here because Robolectric cannot run either.
+  `ExampleInstrumentedTest` previously asserted the `com.example` namespace
+  against the applicationId and now expects `com.arenaai.app`.
 
 ---
 
