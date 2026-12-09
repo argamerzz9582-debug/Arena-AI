@@ -1,0 +1,679 @@
+/* ==========================================================================
+   Arena Ultra — in-page theme for arena.ai / lmarena.ai
+   Injected by ArenaUltraInjector (WebView only, Arena hosts only).
+
+   Design rules that keep this stylesheet safe to maintain:
+   - Theme *tokens* (colour, border, radius, typography, motion), not layout.
+     Arena ships generated class names, so selectors are semantic (roles,
+     element names, stable aria labels) instead of hashed classes.
+   - No fixed heights, widths, positions or overflow on site containers.
+   - `!important` is used only for colour surfaces that the site sets inline,
+     never for sizing or visibility.
+   - Everything degrades to the site's own layout if a selector stops matching.
+   ========================================================================== */
+
+:root {
+  --au-bg: #080810;
+  --au-bg-elevated: #0d0d18;
+  --au-surface: #12121d;
+  --au-surface-2: #191927;
+  --au-glass: rgba(255, 255, 255, 0.055);
+  --au-glass-2: rgba(255, 255, 255, 0.085);
+  --au-border: rgba(255, 255, 255, 0.1);
+  --au-border-strong: rgba(255, 255, 255, 0.16);
+  --au-text: #f4f3fa;
+  --au-text-2: #a5a3b5;
+  --au-text-3: #777587;
+  --au-violet: #a78bfa;
+  --au-violet-deep: #7c3aed;
+  --au-cyan: #65d5ff;
+  --au-success: #4ade80;
+  --au-warning: #fbbf24;
+  --au-error: #f87171;
+  --au-code-bg: #0b0b15;
+  --au-radius-sm: 12px;
+  --au-radius: 16px;
+  --au-radius-lg: 22px;
+  --au-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  color-scheme: dark;
+}
+
+/* The app resolves System/Light/Dark itself and writes `data-arena-theme`.
+   `html[data-...]` (0,1,1) outranks `:root` (0,1,0), so this block wins. */
+html[data-arena-theme="light"] {
+  --au-bg: #f5f4fb;
+  --au-bg-elevated: #ffffff;
+  --au-surface: #ffffff;
+  --au-surface-2: #f7f5fd;
+  --au-glass: rgba(17, 16, 24, 0.035);
+  --au-glass-2: rgba(17, 16, 24, 0.06);
+  --au-border: rgba(17, 16, 24, 0.1);
+  --au-border-strong: rgba(17, 16, 24, 0.16);
+  --au-text: #111018;
+  --au-text-2: #4e4b60;
+  --au-text-3: #73708a;
+  --au-violet: #7c3aed;
+  --au-cyan: #0284c7;
+  --au-success: #15803d;
+  --au-warning: #b45309;
+  --au-error: #b91c1c;
+  --au-code-bg: #f3f1fa;
+  color-scheme: light;
+}
+
+/* --------------------------------------------------------------------------
+   Foundation
+   -------------------------------------------------------------------------- */
+
+html,
+body {
+  background-color: var(--au-bg) !important;
+}
+
+body {
+  color: var(--au-text);
+  /* Static aurora wash: two very low alpha glows. Painted once, no animation,
+     no fixed attachment (that costs frames on Android during scroll). */
+  background-image:
+    radial-gradient(115% 70% at 6% -12%, rgba(124, 58, 237, 0.16), rgba(124, 58, 237, 0) 62%),
+    radial-gradient(90% 55% at 102% 2%, rgba(101, 213, 255, 0.1), rgba(101, 213, 255, 0) 58%);
+  background-repeat: no-repeat;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  accent-color: var(--au-violet);
+  overscroll-behavior-y: contain;
+}
+
+html[data-arena-theme="light"] body {
+  background-image:
+    radial-gradient(115% 70% at 6% -12%, rgba(124, 58, 237, 0.09), rgba(124, 58, 237, 0) 62%),
+    radial-gradient(90% 55% at 102% 2%, rgba(2, 132, 199, 0.07), rgba(2, 132, 199, 0) 58%);
+}
+
+::selection {
+  background: rgba(167, 139, 250, 0.32);
+  color: var(--au-text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--au-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--au-border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.45);
+}
+
+/* Keyboard accessibility: never removed, only restyled. */
+:focus-visible {
+  outline: 2px solid var(--au-violet);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+hr {
+  border-color: var(--au-border) !important;
+  border-top-width: 1px;
+}
+
+/* --------------------------------------------------------------------------
+   Regions: sidebar, header, nav
+   Backgrounds only, so no layout can shift.
+   -------------------------------------------------------------------------- */
+
+aside,
+[class*="sidebar" i],
+[class*="chat-history" i] {
+  background-color: var(--au-bg-elevated) !important;
+  border-color: var(--au-border) !important;
+}
+
+header,
+[role="banner"] {
+  border-color: var(--au-border);
+}
+
+[class*="sidebar" i] hr,
+aside hr {
+  background-color: var(--au-border) !important;
+  border-color: var(--au-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Surfaces: menus, popovers, dropdowns, dialogs (colour + radius only)
+   -------------------------------------------------------------------------- */
+
+[role="menu"],
+[role="listbox"],
+[role="option"],
+[class*="dropdown-menu" i],
+[class*="popover" i],
+[class*="context-menu" i] {
+  background-color: var(--au-surface) !important;
+  border-color: var(--au-border) !important;
+  color: var(--au-text);
+  border-radius: var(--au-radius-sm);
+}
+
+[role="menuitem"],
+[role="option"] {
+  border-radius: 8px;
+  transition: background-color 140ms var(--au-ease);
+}
+
+[role="menuitem"]:hover,
+[role="menuitem"]:focus-visible,
+[role="option"]:hover,
+[role="option"]:focus-visible,
+[role="option"][aria-selected="true"] {
+  background-color: var(--au-glass-2) !important;
+}
+
+[role="dialog"] {
+  border-radius: var(--au-radius) !important;
+  border: 1px solid var(--au-border);
+}
+
+[role="dialog"] [class*="header" i] {
+  border-bottom-color: var(--au-border);
+}
+
+/* --------------------------------------------------------------------------
+   Chat typography (markdown containers)
+   -------------------------------------------------------------------------- */
+
+[class*="prose" i],
+[class*="markdown" i] {
+  color: var(--au-text);
+}
+
+[class*="prose" i] h1,
+[class*="prose" i] h2,
+[class*="prose" i] h3,
+[class*="markdown" i] h1,
+[class*="markdown" i] h2,
+[class*="markdown" i] h3 {
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+[class*="prose" i] h4,
+[class*="prose" i] h5,
+[class*="markdown" i] h4,
+[class*="markdown" i] h5 {
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--au-text-2);
+}
+
+[class*="prose" i] a,
+[class*="markdown" i] a {
+  color: var(--au-cyan);
+  text-decoration-color: rgba(101, 213, 255, 0.45);
+}
+
+[class*="prose" i] p,
+[class*="markdown" i] p {
+  line-height: 1.62;
+}
+
+[class*="prose" i] blockquote,
+[class*="markdown" i] blockquote {
+  border-left: 2px solid var(--au-violet);
+  background: var(--au-glass);
+  border-radius: 0 var(--au-radius-sm) var(--au-radius-sm) 0;
+  color: var(--au-text-2);
+  padding-block: 2px;
+  padding-inline-end: 12px;
+}
+
+[class*="prose" i] li::marker,
+[class*="markdown" i] li::marker {
+  color: var(--au-violet);
+}
+
+[class*="prose" i] table th,
+[class*="markdown" i] table th {
+  color: var(--au-text-2);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Message rows and bubbles: tint only. No size, no position, no overflow. */
+[class*="assistant-message" i],
+[class*="model-response" i],
+[class*="chat-message" i],
+[class*="message-bubble" i] {
+  border-color: var(--au-border) !important;
+}
+
+/* Streaming / "thinking" indicators get the only looping animation in the
+   sheet, and only on a small element. */
+[class*="typing" i],
+[class*="streaming" i],
+[class*="generating" i] {
+  color: var(--au-text-2);
+  animation: au-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes au-pulse {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Code
+   -------------------------------------------------------------------------- */
+
+pre,
+code,
+kbd,
+samp {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-ligatures: none;
+}
+
+pre {
+  background-color: var(--au-code-bg) !important;
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-sm);
+  color: var(--au-text);
+  /* Long code must scroll horizontally instead of stretching the chat. */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+pre code {
+  background: transparent !important;
+  border: 0;
+  color: inherit;
+  font-size: 0.875em;
+  line-height: 1.6;
+}
+
+:not(pre) > code {
+  background-color: var(--au-glass-2);
+  border: 1px solid var(--au-border);
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: 0.875em;
+  color: var(--au-text);
+}
+
+/* Code-block toolbars ("copy", language chip) */
+pre + button,
+[class*="code-block" i] button,
+[class*="codeblock" i] button {
+  border-radius: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   Tables (readable, still horizontally scrollable)
+   -------------------------------------------------------------------------- */
+
+table {
+  border-color: var(--au-border);
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-color: var(--au-border) !important;
+}
+
+thead th {
+  background-color: var(--au-glass) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Form controls and the composer
+   The original elements, events and IME behaviour are untouched: this only
+   changes paint.
+   -------------------------------------------------------------------------- */
+
+textarea,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+select,
+[contenteditable="true"],
+[contenteditable=""] {
+  background-color: var(--au-surface) !important;
+  color: var(--au-text) !important;
+  border-color: var(--au-border) !important;
+  border-radius: var(--au-radius-sm);
+  caret-color: var(--au-cyan);
+}
+
+textarea::placeholder,
+input::placeholder,
+[contenteditable="true"]:empty::before {
+  color: var(--au-text-3) !important;
+}
+
+textarea:focus,
+input:focus,
+[contenteditable="true"]:focus {
+  border-color: rgba(167, 139, 250, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.16);
+  outline: none;
+}
+
+[contenteditable="true"]:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.55);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--au-violet);
+}
+
+/* Buttons: motion and pressed feedback only. Never sizes or colours, because
+   Arena uses coloured primary/secondary buttons of its own. */
+button,
+[role="button"] {
+  transition:
+    background-color 160ms var(--au-ease),
+    border-color 160ms var(--au-ease),
+    color 160ms var(--au-ease),
+    transform 120ms var(--au-ease),
+    opacity 160ms var(--au-ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active,
+[role="button"]:active {
+  transform: scale(0.985);
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"] {
+  opacity: 0.55;
+  transform: none;
+}
+
+/* The three-dots / row menu buttons must stay visible on touch devices:
+   Arena hides them behind :hover, and a phone has no hover. Only buttons
+   inside history / sidebar containers are affected. */
+[class*="history" i] button[aria-label*="menu" i],
+[class*="history" i] button[aria-label*="option" i],
+[class*="history" i] button[aria-label*="more" i],
+[class*="sidebar" i] button[aria-label*="menu" i],
+[class*="sidebar" i] button[aria-label*="option" i],
+[class*="sidebar" i] button[aria-label*="more" i],
+[class*="history-item" i] button,
+[class*="sidebar-item" i] button {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* --------------------------------------------------------------------------
+   Arena Ultra native-menu replacement (in-page "App Options" panel)
+   This is our own DOM, so it is styled fully here instead of inline.
+   -------------------------------------------------------------------------- */
+
+#arena-ultra-panel,
+#arena-ultra-rail {
+  box-sizing: border-box;
+  font-family: inherit;
+  color: var(--au-text);
+  background-color: rgba(13, 13, 24, 0.86);
+  background-image: linear-gradient(180deg, var(--au-glass-2), rgba(255, 255, 255, 0));
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+html[data-arena-theme="light"] #arena-ultra-panel,
+html[data-arena-theme="light"] #arena-ultra-rail {
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 36px rgba(24, 20, 48, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+#arena-ultra-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 8px 14px;
+  padding: 10px;
+}
+
+#arena-ultra-panel .au-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 2px 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--au-text-3);
+}
+
+#arena-ultra-panel .au-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--au-cyan);
+  box-shadow: 0 0 8px rgba(101, 213, 255, 0.8);
+}
+
+#arena-ultra-panel .au-row,
+#arena-ultra-rail .au-row {
+  display: flex;
+  gap: 6px;
+}
+
+.au-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  flex: 1 1 0;
+  margin: 0;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--au-text-2);
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--au-border);
+  border-radius: 11px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 150ms var(--au-ease),
+    color 150ms var(--au-ease),
+    border-color 150ms var(--au-ease),
+    transform 120ms var(--au-ease);
+}
+
+.au-action svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.au-action:hover {
+  background-color: rgba(167, 139, 250, 0.14);
+  border-color: rgba(167, 139, 250, 0.36);
+  color: var(--au-text);
+}
+
+.au-action:active {
+  transform: scale(0.96);
+  background-color: rgba(167, 139, 250, 0.22);
+}
+
+.au-action:focus-visible {
+  outline: 2px solid var(--au-violet);
+  outline-offset: 2px;
+}
+
+.au-action[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+html[data-arena-theme="light"] .au-action {
+  background-color: rgba(17, 16, 24, 0.035);
+}
+
+/* Floating fallback when the site sidebar is closed (drawer layouts) */
+#arena-ultra-fab {
+  position: fixed;
+  right: 10px;
+  top: 42%;
+  z-index: 2147483000;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--au-text);
+  background-color: rgba(13, 13, 24, 0.82);
+  border: 1px solid var(--au-border-strong);
+  border-radius: 50%;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  cursor: pointer;
+  opacity: 0.92;
+  transition:
+    opacity 160ms var(--au-ease),
+    transform 160ms var(--au-ease),
+    border-color 160ms var(--au-ease);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+html[data-arena-theme="light"] #arena-ultra-fab {
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 24px rgba(24, 20, 48, 0.18);
+}
+
+#arena-ultra-fab:active {
+  transform: scale(0.94);
+}
+
+#arena-ultra-fab svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+#arena-ultra-rail {
+  position: fixed;
+  right: 58px;
+  top: 42%;
+  z-index: 2147483000;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 168px;
+  padding: 9px;
+}
+
+#arena-ultra-rail.au-open {
+  display: flex;
+  animation: au-rise 170ms var(--au-ease);
+}
+
+#arena-ultra-rail .au-action {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  padding: 0 10px;
+}
+
+@keyframes au-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(6px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion and narrow screens
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  button:active,
+  [role="button"]:active,
+  .au-action:active {
+    transform: none;
+  }
+}
+
+@media (max-width: 380px) {
+  #arena-ultra-panel {
+    margin: 8px 6px 12px;
+    padding: 8px;
+  }
+
+  .au-action {
+    font-size: 11px;
+    min-height: 38px;
+    padding: 0 6px;
+  }
+
+  #arena-ultra-rail {
+    width: 148px;
+    right: 54px;
+  }
+}

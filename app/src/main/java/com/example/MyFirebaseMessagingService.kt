@@ -36,7 +36,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     companion object {
         private const val TAG = "ArenaFCMService"
         const val CHANNEL_ID = "arena_push_notifications"
-        private const val CHANNEL_NAME = "Aggiornamenti Arena AI"
+        private const val CHANNEL_NAME = "Arena AI updates"
         private const val CHANNEL_DESC = "Push notifications about new models, updates and leaderboards on Arena.ai"
         const val EXTRA_URL = "target_url"
 
@@ -77,7 +77,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
             val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info) // System fallback icon
+                .setSmallIcon(R.drawable.ic_arena_logo) // Arena mark, alpha-only glyph
                 .setContentTitle(title)
                 .setContentText(messageBody)
                 .setAutoCancel(true)

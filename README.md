@@ -50,10 +50,11 @@ It is built with **Kotlin** and **Jetpack Compose**, targets **Android 16 (SDK 3
 
 ### ⚡ Fast and native
 - Full-screen tuned `WebView`: no address bar, no browser chrome, no ads.
+- ✨ **Arena Ultra**: AMOLED near-black design with glass-style panels and a restrained violet & cyan accent, in the native UI and on the rendered site.
+- 🧭 Native top bar with back/forward, reload and settings — hideable with Immersive mode.
+- Custom in-page Arena Ultra panel with back/forward, reload, home and settings.
 - 🌗 System, Light and Dark appearance, applied to the rendered site too.
 - Material 3 interface with edge-to-edge layout.
-- Hardware-accelerated rendering with a software fallback for older devices.
-- Custom in-page menu with back, forward, reload and settings.
 
 </td>
 <td width="50%">
@@ -176,9 +177,15 @@ Without `KEYSTORE_BASE64` the workflow still succeeds and publishes a debug-sign
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt # Compose UI, WebView, downloads, settings
-├── ReleaseUpdateChecker.kt # GitHub release check and version comparison
-└── ui/theme/ # Material 3 colors and typography
+├── MainActivity.kt # Shell: theme routing, network state, deep links
+├── core/ # arena_prefs accessors (appearance, immersive mode)
+├── web/ # WebView, host policy, Ultra injector, AndroidApp bridge
+├── downloads/ # Native download progress notifications
+├── ui/theme/ # Arena Ultra tokens and Material 3 theme
+├── ui/components/ # Glass panels, buttons, top bar, boot overlay
+├── ui/screens/ # Offline, load error, settings, update dialog
+├── assets/arena-ultra/ # CSS/JS restyle of the rendered page
+└── ReleaseUpdateChecker.kt # GitHub release check and version comparison
 
 .github/workflows/
 └── auto-release.yml # APK build + GitHub release

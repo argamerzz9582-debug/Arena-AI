@@ -1,52 +1,110 @@
 package com.example.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme =
-  darkColorScheme(primary = Purple80, secondary = PurpleGrey80, tertiary = Pink80)
+private val UltraDarkScheme = darkColorScheme(
+    primary = UltraPalette.Violet,
+    onPrimary = UltraPalette.OnAccentDark,
+    primaryContainer = UltraPalette.VioletDeep,
+    onPrimaryContainer = UltraPalette.TextPrimaryDark,
+    secondary = UltraPalette.Cyan,
+    onSecondary = UltraPalette.OnAccentDark,
+    secondaryContainer = UltraPalette.SurfaceElevatedDark,
+    onSecondaryContainer = UltraPalette.TextPrimaryDark,
+    tertiary = UltraPalette.Violet,
+    onTertiary = UltraPalette.OnAccentDark,
+    background = UltraPalette.BackgroundDark,
+    onBackground = UltraPalette.TextPrimaryDark,
+    surface = UltraPalette.SurfaceDark,
+    onSurface = UltraPalette.TextPrimaryDark,
+    surfaceVariant = UltraPalette.SurfaceElevatedDark,
+    onSurfaceVariant = UltraPalette.TextSecondaryDark,
+    surfaceContainer = UltraPalette.BackgroundElevatedDark,
+    surfaceContainerHigh = UltraPalette.SurfaceDark,
+    surfaceContainerHighest = UltraPalette.SurfaceElevatedDark,
+    outline = UltraPalette.OutlineDark,
+    outlineVariant = UltraPalette.GlassBorderDark,
+    error = UltraPalette.ErrorDark,
+    onError = UltraPalette.OnAccentDark,
+    scrim = UltraPalette.BackgroundDark,
+)
 
-private val LightColorScheme =
-  lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40,
+private val UltraLightScheme = lightColorScheme(
+    primary = UltraPalette.VioletDeep,
+    onPrimary = UltraPalette.OnAccentLight,
+    primaryContainer = Color(0xFFEDE7FF),
+    onPrimaryContainer = UltraPalette.TextPrimaryLight,
+    secondary = UltraPalette.CyanDeep,
+    onSecondary = UltraPalette.OnAccentLight,
+    secondaryContainer = UltraPalette.SurfaceElevatedLight,
+    onSecondaryContainer = UltraPalette.TextPrimaryLight,
+    tertiary = UltraPalette.CyanDeep,
+    onTertiary = UltraPalette.OnAccentLight,
+    background = UltraPalette.BackgroundLight,
+    onBackground = UltraPalette.TextPrimaryLight,
+    surface = UltraPalette.SurfaceLight,
+    onSurface = UltraPalette.TextPrimaryLight,
+    surfaceVariant = UltraPalette.SurfaceElevatedLight,
+    onSurfaceVariant = UltraPalette.TextSecondaryLight,
+    surfaceContainer = UltraPalette.BackgroundElevatedLight,
+    surfaceContainerHigh = UltraPalette.SurfaceLight,
+    surfaceContainerHighest = UltraPalette.SurfaceElevatedLight,
+    outline = UltraPalette.OutlineLight,
+    outlineVariant = UltraPalette.GlassBorderLight,
+    error = UltraPalette.ErrorLight,
+    onError = UltraPalette.OnAccentLight,
+    scrim = UltraPalette.TextPrimaryLight,
+)
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-  )
+/**
+ * Colour tokens for the current appearance. Read inside composables as
+ * `UltraTheme.colors`.
+ */
+val LocalUltraColors = staticCompositionLocalOf { UltraColors.Dark }
 
+object UltraTheme {
+    val colors: UltraColors
+        @Composable get() = LocalUltraColors.current
+}
+
+/**
+ * The Arena Ultra theme. Always routes through the Ultra palette; platform
+ * dynamic colour is intentionally unused because the AMOLED identity is the
+ * product and must not be recoloured by the wallpaper.
+ */
+@Composable
+fun ArenaUltraTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalUltraColors provides UltraColors.of(darkTheme)) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) UltraDarkScheme else UltraLightScheme,
+            typography = UltraTypography,
+            shapes = UltraShapes,
+            content = content,
+        )
+    }
+}
+
+/**
+ * Backwards-compatible entry point kept for existing call sites and tests.
+ *
+ * `dynamicColor` is accepted but ignored: Arena Ultra always uses its own
+ * palette so the native chrome and the rendered page stay consistent.
+ */
 @Composable
 fun MyApplicationTheme(
-  darkTheme: Boolean = isSystemInDarkTheme(),
-  // Dynamic color is available on Android 12+
-  dynamicColor: Boolean = true,
-  content: @Composable () -> Unit,
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
-  val colorScheme =
-    when {
-      dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-        val context = LocalContext.current
-        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-      }
-
-      darkTheme -> DarkColorScheme
-      else -> LightColorScheme
-    }
-
-  MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+    ArenaUltraTheme(darkTheme = darkTheme, content = content)
 }
