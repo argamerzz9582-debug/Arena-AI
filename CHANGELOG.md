@@ -7,7 +7,7 @@ Engineering details live in [`CHANGELOG.dev.md`](CHANGELOG.dev.md).
 
 ---
 
-## [Unreleased]
+## [1.2.0] - 2026-12-09
 
 ### Added
 - ✨ **Arena Ultra, a complete visual redesign**: AMOLED near-black surfaces, glass-style panels and a restrained violet & cyan accent, applied natively and restyled onto the rendered arena.ai page.
@@ -155,7 +155,8 @@ Engineering details live in [`CHANGELOG.dev.md`](CHANGELOG.dev.md).
 - First release of **Arena AI**, a native Android wrapper for LMSYS Chatbot Arena.
 - Dark/light interface, file uploads and hardware-accelerated rendering.
 
-[Unreleased]: https://github.com/PiBOH/Arena-AI/compare/v1.1.9...HEAD
+[Unreleased]: https://github.com/PiBOH/Arena-AI/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/PiBOH/Arena-AI/compare/v1.1.9...v1.2.0
 [1.1.9]: https://github.com/PiBOH/Arena-AI/compare/v1.1.8...v1.1.9
 [1.1.8]: https://github.com/PiBOH/Arena-AI/compare/v1.1.7...v1.1.8
 [1.1.7]: https://github.com/PiBOH/Arena-AI/compare/v1.1.6...v1.1.7

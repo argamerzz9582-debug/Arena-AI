@@ -149,14 +149,14 @@ The APK is written to `app/build/outputs/apk/`.
 The single source of truth for the version is **`version.txt`**:
 
 ```text
-1.1.9 # version name
-14 # version code
+1.2.0 # version name
+15 # version code
 stable # release channel (stable / beta)
 ```
 
 Gradle reads it for `versionName` and `versionCode`, and the `Auto Release` workflow reads it to tag releases.
 
-- Push a commit to `main` whose message **starts with `v`** (for example `v1.1.9`) and the workflow builds **both** the signed release and the debug APK, then publishes a GitHub release.
+- Push a commit to `main` whose message **starts with `v`** (for example `v1.2.0`) and the workflow builds **both** the signed release and the debug APK, then publishes a GitHub release.
 - You can also run **Actions → Auto Release → Run workflow** manually.
 - If `CHANGELOG.md` has a section for that version, it becomes the release notes and is attached to the release as `changelog.md`; otherwise the recent commits are used.
 - The changelog is optional, the release always works.

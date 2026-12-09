@@ -7,7 +7,7 @@ body.
 
 ---
 
-## Unreleased — 2026-12-09 (Arena Ultra redesign)
+## 1.2.0 — 2026-12-09 (Arena Ultra redesign)
 
 ### Architecture
 
@@ -48,7 +48,7 @@ body.
   repository-wide reference scan (every `Ultra*`/`Arena*` symbol resolves).
   `./gradlew assembleDebug` remains the gate, in CI or on a machine with the
   SDK.
-- No release was cut for this change; `version.txt` is untouched (1.1.9/14).
+- Version bumped to 1.2.0 (versionCode 15). PR #1 merged the redesign. Note: this repository shows no GitHub Actions workflows/runs (the API returns `total_count: 0` and dispatch returns 404), and no local JDK/SDK is available in the authoring environment, so the APK for this release is built only after Actions is enabled on the repo or a build runs elsewhere.
 
 ### Known fragilities
 
