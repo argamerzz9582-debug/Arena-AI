@@ -119,8 +119,8 @@ commit real keys. `google-services` uses `WARN` on a missing
 `version.txt` has **three value lines**, preceded by comment lines:
 
 ```text
-1.1.9
-14
+1.2.0
+15
 stable
 ```
 

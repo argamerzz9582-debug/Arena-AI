@@ -5,6 +5,6 @@
 # line 3 = release channel (stable / beta)
 # Lines starting with "#" are ignored everywhere, so notes may be added
 # here without renumbering the three value lines.
-1.1.9
-14
+1.2.0
+15
 stable
