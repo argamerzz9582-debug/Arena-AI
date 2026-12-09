@@ -19,3 +19,6 @@ local.properties
 *.keystore
 *.jks
 .secrets/
+
+# Local JS toolchain for the asset injection harness
+/node_modules
