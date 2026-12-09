@@ -7,6 +7,62 @@ body.
 
 ---
 
+## Unreleased — 2026-12-09 (Arena Ultra redesign)
+
+### Architecture
+
+- `MainActivity.kt` shrunk from ~2000 to ~410 lines: it owns the window, theme
+  routing, network monitoring, deep links and hosting only. The WebView, the
+  host policy, the injector, the JS bridge and the download tracker all moved
+  into `web/` and `downloads/` packages.
+- New packages: `core/` (`AppPreferences`), `ui/theme/` (Ultra tokens),
+  `ui/components/` (Glass, buttons, controls, top bar, boot overlay),
+  `ui/screens/` (Offline, LoadError, SettingsSheet, UpdateDialog),
+  `web/` (policy, injector, WebView, bridge), `downloads/`.
+- `arena_prefs` now stores `immersive_mode` alongside `app_theme`; both keys
+  are read/written only through `core/AppPreferences`. Resolution semantics
+  unchanged (`light`/`dark` win, otherwise `isSystemInDarkTheme()`).
+- `WebAppInterface` moved to `com.example.web`; bridge name `AndroidApp` and
+  method set unchanged (`goBack`/`goForward`/`reload`/`goHome`/`openSettings`).
+- The old inline JS blobs (`injectCustomMenuJavascript`/`injectThemeJavascript`,
+  ~800 lines of Kotlin strings) are gone; everything lives in
+  `assets/arena-ultra/` and is injected by `ArenaUltraInjector`, which reads
+  each asset once per process. Injection is restricted to `arena.ai` and
+  `lmarena.ai` (+ subdomains) and is idempotent per document
+  (`__ArenaUltra.apply` keeps a single `<style>`, panel and observer).
+- `doUpdateVisitedHistory` re-applies the stylesheet on SPA navigation.
+- Load errors on the main frame now surface as `LoadErrorScreen`; offline
+  remains `OfflineScreen(onRetryClick)` (signature kept for Roborazzi).
+- `ArenaBootOverlay` renders only until the first `onPageFinished`.
+- FCM channel name fixed (`Aggiornamenti Arena AI` → `Arena AI updates`);
+  notification small icon is now `R.drawable.ic_arena_logo`.
+
+### Verification
+
+- Web assets: `node tools/arena-ultra/test-injection.mjs` (jsdom) — all
+  checks pass (host gating, idempotency, three-dots visibility, sidebar
+  detection, dark/light `data-arena-theme` contract, reload guard).
+- Kotlin: **not compiled in the authoring environment** — no JDK, no Android
+  SDK, and dl.google.com/services.gradle.org are unreachable. The sources were
+  syntax-checked with tree-sitter-kotlin and cross-checked with a
+  repository-wide reference scan (every `Ultra*`/`Arena*` symbol resolves).
+  `./gradlew assembleDebug` remains the gate, in CI or on a machine with the
+  SDK.
+- No release was cut for this change; `version.txt` is untouched (1.1.9/14).
+
+### Known fragilities
+
+- `arena-ultra.js` sidebar/history selectors depend on arena.ai's markup;
+  when the site changes, the panel/three-dots patch degrades silently by
+  design (nothing is marked, no crash). The host gate is
+  `/(^|\.)(arena\.ai|lmarena\.ai)$/` on `location.hostname`; the native
+  chrome does not depend on the page.
+- `LoadErrorScreen` replaces content even when the failure was a non-HTTPS
+  scheme handed to another app (the system browser case already returns
+  before `onReceivedError` can fire, so this is fine).
+
+---
+
 ## 1.1.9 — 2026-11-18
 
 ### Added

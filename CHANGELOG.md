@@ -7,6 +7,25 @@ Engineering details live in [`CHANGELOG.dev.md`](CHANGELOG.dev.md).
 
 ---
 
+## [Unreleased]
+
+### Added
+- ✨ **Arena Ultra, a complete visual redesign**: AMOLED near-black surfaces, glass-style panels and a restrained violet & cyan accent, applied natively and restyled onto the rendered arena.ai page.
+- 🧭 **Native top bar**: back/forward (when available), reload and settings are always one tap away; the thin progress line doubles as the page-load indicator. A new **Immersive mode** in Settings hides it for full-height reading.
+- 🚀 **First-load boot screen**: shown only until the first page opens, then gone for good.
+- 🛡️ **Dedicated offline and load-error screens** with a retry action, instead of a bare toast.
+- ⚙️ **Settings, reorganised** into Appearance, Notifications, Performance and About, with larger touch targets and a clearer selected state on the appearance selector.
+- ♿ **Accessibility & comfort**: 48 dp minimum icon targets, no layout-shifting ripples, selection never encoded by colour alone.
+
+### Changed
+- 🎨 **One appearance choice, everywhere**: switching System/Light/Dark now consistently restyles the native chrome and the rendered site.
+- 🖼️ The in-page options panel and sidebar controls are restyled to match the new identity (the panel still needs arena.ai's markup and remains best-effort).
+
+### Fixed
+- 🧹 Notification channel name corrected and notifications use the Arena icon instead of a system placeholder.
+
+---
+
 ## [1.1.9] - 2026-11-18
 
 ### Added

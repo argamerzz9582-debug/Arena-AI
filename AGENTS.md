@@ -36,10 +36,20 @@ a custom in-page control menu and a dark Material 3 interface.
 |---|---|
 | `version.txt` | **single source of truth** for version name, versionCode and channel |
 | `app/build.gradle.kts` | Android config, version parsing, signing configs, dependencies |
-| `app/src/main/java/com/example/MainActivity.kt` | entry activity, Compose UI, WebView, downloads, settings sheet |
+| `app/src/main/java/com/example/MainActivity.kt` | entry activity: shell layout, network monitoring, deep links, settings host |
+| `app/src/main/java/com/example/core/AppPreferences.kt` | `arena_prefs` accessors (appearance, immersive mode) |
+| `app/src/main/java/com/example/web/ArenaHostPolicy.kt` | host policy: which pages stay in the WebView, which get the Ultra theme |
+| `app/src/main/java/com/example/web/ArenaUltraInjector.kt` | the only injection path (assets → `evaluateJavascript`), idempotent + host-gated |
+| `app/src/main/java/com/example/web/ArenaWebView.kt` | tuned WebView container + traffic policy + download listener |
+| `app/src/main/java/com/example/web/WebAppInterface.kt` | `AndroidApp` JS bridge (`goBack`/`goForward`/`reload`/`goHome`/`openSettings`) |
+| `app/src/main/java/com/example/downloads/DownloadTracker.kt` | native download progress notifications (polling, change detection) |
 | `app/src/main/java/com/example/ReleaseUpdateChecker.kt` | GitHub release fetch and version comparison |
 | `app/src/main/java/com/example/MyFirebaseMessagingService.kt` | FCM entry point and notification builder (see §9) |
-| `app/src/main/java/com/example/ui/theme/` | `Color.kt`, `Theme.kt`, `Type.kt` — Material 3 defaults |
+| `app/src/main/java/com/example/ui/theme/` | `Color.kt`, `Type.kt`, `Dimens.kt`, `Theme.kt` — Arena Ultra tokens (`UltraColors`, `UltraTypography`, `ArenaUltraTheme`) |
+| `app/src/main/java/com/example/ui/components/` | `Glass.kt`, `UltraButtons.kt`, `UltraControls.kt`, `UltraTopBar.kt`, `LoadingStates.kt` |
+| `app/src/main/java/com/example/ui/screens/` | `OfflineScreen.kt`, `LoadErrorScreen.kt`, `SettingsSheet.kt`, `UpdateDialog.kt` |
+| `app/src/main/assets/arena-ultra/` | `arena-ultra.css`, `arena-ultra.js`, `arena-ultra-theme.js` (in-page restyle + bridge menu) |
+| `tools/arena-ultra/test-injection.mjs` | jsdom harness for the web assets (run with node; see §3) |
 | `app/src/main/AndroidManifest.xml` | permissions, activity, FCM service, `adjustResize` |
 | `app/src/main/res/drawable/ic_launcher_foreground_scaled.xml` | inset wrapper that shrinks the adaptive launcher logo |
 | `app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml` | adaptive icon (background + scaled foreground + monochrome) |
@@ -66,6 +76,19 @@ Android SDK 36, and Android Studio or the command-line tools.
 ./gradlew test # JVM tests (JUnit4 + Robolectric)
 ./gradlew testDebugUnitTest --tests '*ExampleRobolectricTest*'
 ```
+
+Web assets are plain CSS/JS and cannot use the Android toolchain; they are
+verified with the jsdom harness instead:
+
+```bash
+npm install --no-save --prefix /tmp/jsd jsdom   # once, or any jsdom ≥ 22
+ln -s /tmp/jsd/node_modules node_modules        # dev-only symlink, gitignored
+node tools/arena-ultra/test-injection.mjs       # exits non-zero on failure
+```
+
+The harness asserts host policy, idempotency, sidebar detection and the
+light/dark `data-arena-theme` contract of the injected scripts. It does not
+prove anything about the Kotlin side; see §10.
 
 Release signing is read from the environment, never from the repository:
 
@@ -119,132 +142,100 @@ Do not reintroduce positional `sed` reads that skip the filtering.
 
 ## 5. How the app works
 
-### 5.1 `MainActivity.kt`
+### 5.1 `MainActivity.kt` + the Ultra shell
 
-**`MainActivity`** (`ComponentActivity`) owns the WebView and the whole UI.
+**`MainActivity`** (`ComponentActivity`) owns the window and the shell only. The
+page itself, downloads and the injectors all live in their own files; see the
+layout in §2.
 
-- `webView`, `isOnline` (`mutableStateOf`), `backPressedTime`, `targetUrl`
- (`https://arena.ai/`), `filePathCallback` and `fileChooserLauncher`
- (`GetMultipleContents`) are the activity-level state.
+- Activity state: `webView`, `isOnline` (`mutableStateOf`), `backPressedTime`,
+  `targetUrl` (`WebAppInterface.HOME_URL`), `filePathCallback` and
+  `fileChooserLauncher` (`GetMultipleContents`).
 - `onCreate`:
- 1. `enableEdgeToEdge()`.
- 2. Deletes `cacheDir/WebView/Default/HTTP Cache/Code Cache` and recreates
-  `wasm/` and `js/`, silencing Chromium `simple_file_enumerator` errors.
- 3. Initialises `isOnline` from `isHasNetworkConnection` **before** composing,
- then registers the network callback.
- 4. `setContent { MyApplicationTheme(darkTheme = true, dynamicColor = false) }`
- — the app is always dark and ignores dynamic color.
- 5. Hoists UI state with `remember { mutableStateOf(...) }`: `canGoBack`,
-  `canGoForward`, `isLoading`, `loadingProgress` (float), `showSettings`,
-  `isHardwareAccelerated`, `currentUrl`, update state.
- 6. Reads a deep link from `intent.getStringExtra(EXTRA_URL)` (notification
- tap) as the initial URL.
- 7. Warns once if `POST_NOTIFICATIONS` is not granted (API 33+).
- 8. Runs the update check once (`LaunchedEffect(Unit) { checkForUpdates(false) }`)
- and exposes the same lambda to Settings for manual checks. A failure is
- silent; a manual check that finds nothing shows "already latest".
- 9. `BackHandler`: goes back in the WebView, otherwise requires two presses
- within 2 s to exit.
- 10. `Scaffold` → `Box` (neutral `0xFF0A0A0A`/`0xFFFFFFFF`, `imePadding`) → either
-  `WebViewContainer` or `OfflineScreen`, plus a 3 dp top
-  `LinearProgressIndicator`.
- 11. Hosts `SettingsBottomSheet` and `UpdateAvailableDialog` when needed.
-- `onNewIntent` reloads the URL carried by a notification tap
- (`FLAG_ACTIVITY_CLEAR_TOP or SINGLE_TOP` in the service).
-- `registerNetworkCallback` prefers `registerDefaultNetworkCallback`; if that
- throws (older/OEM stacks) it falls back to a `NetworkRequest` with
-  `NET_CAPABILITY_INTERNET`. `onLost` re-checks the active network so a
- handover does not show the offline screen.
+  1. `enableEdgeToEdge()`.
+  2. Deletes `cacheDir/WebView/Default/HTTP Cache/Code Cache` and recreates
+     `wasm/` and `js/`, silencing Chromium `simple_file_enumerator` errors.
+  3. Initialises `isOnline` from `isHasNetworkConnection` **before** composing,
+     then registers the network callback.
+  4. `setContent { ArenaUltraTheme(darkTheme = …) }` with the palette from
+     `AppPreferences.resolveDarkTheme(preference, isSystemInDarkTheme())`.
+  5. Hoists UI state: `canGoBack`, `canGoForward`, `isLoading`,
+     `loadingProgress` (float), `showSettings`, `isHardwareAccelerated`,
+     `currentUrl`, `immersiveMode`, `mainFrameError`, `showBootOverlay` and the
+     update state.
+  6. Deep link from `intent.getStringExtra(EXTRA_URL)` becomes the initial URL.
+  7. Warns once if `POST_NOTIFICATIONS` is not granted (API 33+).
+  8. Runs the update check once and exposes the same lambda to Settings.
+  9. `BackHandler`: WebView back, otherwise two presses within 2 s to exit.
+  10. Layout: a `Column` — `UltraTopBar` (unless immersive) above a weighted
+      `Box` that hosts the `ArenaWebViewContainer`, `OfflineScreen` or
+      `LoadErrorScreen`; `ArenaBootOverlay` sits on top only until the first
+      `onPageFinished`. `imePadding` keeps the WebView above the keyboard.
+  11. Hosts `ArenaSettingsSheet` and `UpdateAvailableDialog`.
+- `onNewIntent` reloads the URL carried by a notification tap.
+- `registerNetworkCallback` prefers `registerDefaultNetworkCallback` with a
+  `NetworkRequest` fallback; `onLost` re-checks the active network.
 - `isHasNetworkConnection` = `activeNetwork` + `NetworkCapabilities` with
   `NET_CAPABILITY_INTERNET`.
 
-**`WebAppInterface`** is the `@JavascriptInterface` bridge named `AndroidApp`.
-Each method (`goBack`, `goForward`, `reload`, `goHome`, `openSettings`) posts to
-the WebView/Compose thread; never touch UI directly from the JS thread.
+**`web/ArenaWebView.kt`** builds the view tree. Behaviour is unchanged from
+1.1.x unless listed: `SwipeRefreshLayout` stays disabled (pull-to-refresh
+would lose an active chat); cookies flush on `onPageFinished`; desktop UA so
+arena.ai serves its mobile layout; popups render in the same WebView (captcha);
+`onShowFileChooser` → `MainActivity.fileChooserLauncher`; downloads go to
+`DownloadManager` with `VISIBILITY_HIDDEN` and a fallback to the system
+browser. New in Ultra: the WebView is destroyed in `onRelease`, the backdrop
+follows the resolved appearance, and `onPageFinished` calls the Ultra injector
+(`stylePage` then `syncTheme`, stylesheet first so the polarity probe sees the
+Ultra palette). `doUpdateVisitedHistory` re-applies the stylesheet on SPA
+route changes — injection is idempotent.
 
-**`trackDownloadProgress`** polls `DownloadManager.Query` on
-`Dispatchers.IO` and maintains one notification per download:
+**`web/ArenaUltraInjector.kt`** is the *only* injection path. It reads
+`assets/arena-ultra/*.{css,js}` once per process, refuses non-Arena hosts via
+`ArenaHostPolicy`, and appends the `__ArenaUltra.apply(<json css>)` /
+`__ArenaUltraTheme(<mode>)` calls. Missing assets no-op instead of crashing:
+the site then renders with its own styling.
 
-- channel `downloads_channel`, `IMPORTANCE_LOW`, created on API 26+;
-- poll delays: 3 s running, 5 s other states, 6 s paused (battery);
-- computes speed from the byte delta over wall-clock time and ETA from the
- remaining bytes;
-- only calls `notify` when the percentage or the text actually changed;
-- terminal states post "Download completed"/"Download failed" and a Toast on
- the main thread; the loop stops on success, failure, or a missing cursor.
+**`web/WebAppInterface.kt`** is the `AndroidApp` bridge, unchanged in surface:
+`goBack`, `goForward`, `reload`, `goHome`, `openSettings` — each posts to the
+UI thread. It exposes no filesystem, intent or URL surface.
 
-`formatSpeed` (B/s, KB/s, MB/s), `formatTimeRemaining` (h/m/s) and
-`formatSize` (B/KB/MB/GB) are pure helpers — keep them free of Android types.
+**`downloads/DownloadTracker.kt`** polls `DownloadManager.Query` on
+`Dispatchers.IO` (3 s running / 6 s paused / 5 s other), computes speed and
+ETA, notifies only on change, and posts terminal completed/failed alerts.
+Extracted from `MainActivity` verbatim; keep `formatSpeed`,
+`formatTimeRemaining` and `formatSize` free of Android types.
 
-**`injectCustomMenuJavascript`** evaluates one IIFE in the page:
+**The injected assets** (`assets/arena-ultra/`) restyle the existing DOM in
+place; they never fabricate content:
 
-- injects a `<style id="android-three-dots-patch">` that forces chat/sidebar
- three-dots buttons to stay visible on touch devices;
-- `optimizeThreeDots()` selects only sidebar/history containers, marks buttons
- once with `data-three-dots-optimized`, and stops click propagation so opening
- the dropdown does not also select the chat row;
-- `injectCustomTabs()` clones the styling of a nearby sidebar button and inserts
- an " App Options" toggle with Back / Forward / Reload / Settings, each
- calling `window.AndroidApp.<method>()`; stale wrappers are removed first;
-- a `MutationObserver` on `document.body` re-runs the three-dots pass on every
- mutation and re-injects the wrapper at most every 2 s. The observer is stored
- on `window.androidMenuObserver`.
-- It runs on `onPageFinished` only — do **not** call it from
-  `onProgressChanged`, which fires dozens of times per navigation.
+- `arena-ultra.css` — tokens (AMOLED `#080810` background, violet `#A78BFA` /
+  cyan `#65D5FF` accents), glass panels over the site's own surfaces,
+  readable light polarity via `html[data-arena-theme="light"]`.
+- `arena-ultra.js` — idempotent: one `<style>`, one panel, one observer per
+  document; three-dots sidebar buttons stay visible; an "ULTRA" action panel
+  (Back/Forward/Reload/Home/Settings) calls `AndroidApp.*`. Domain-gated to
+  `arena.ai` / `lmarena.ai` (and subdomains); re-injected by
+  `doUpdateVisitedHistory` when the URL changes.
+- `arena-ultra-theme.js` — appearance sync: writes the site's own theme keys,
+  mirrors polarity on `<html>`, inverts only on mismatch, one guarded reload
+  via `sessionStorage['arena-theme-sync']`. Host-gated the same way.
 
-**`WebViewContainer`** builds the view tree:
+**Native components** (`ui/components/`) are drawn from `UltraColors`, never
+hardcoded hex: `GlassPanel` (translucent fill + hairline border, no
+`Modifier.blur`), `UltraTopBar` (56 dp, above the WebView — never an overlay),
+`UltraIconButton` (48 dp targets, no ripple), `UltraProgressLine`,
+`ArenaBootOverlay`, `UltraSegmented` (selection = fill + border + dot),
+`UltraSwitchRow`, `UltraSectionCard`, `GlassDivider`, `AuroraBackdrop`.
 
-- `SwipeRefreshLayout` with `isEnabled = false` (pull-to-refresh would lose an
- active chat) and `setOnChildScrollUpCallback` so it never steals touches.
-- `WebView`: `overScrollMode = NEVER`, JS/DOM/database on, wide viewport,
- file/content access (uploads), `LOAD_DEFAULT` cache, popups allowed, mixed
- content allowed, and a desktop-Chrome-on-Android UA string so arena.ai serves
- the mobile layout it expects.
-- Cookies: `setAcceptCookie(true)`, `setAcceptThirdPartyCookies(this, true)`,
- and `CookieManager.flush()` on `onPageFinished` to persist logins.
-- `WebViewClient.onPageFinished` also reports back/forward/current URL and
- re-injects the JS menu.
-- `shouldOverrideUrlLoading` is the traffic policy:
- - stays inside: `arena.ai`, `lmarena.ai`, `lmsys.org`;
- - stays inside: auth (`google.com/.it`, `huggingface.co`, `github.com`,
-  `apple.com`, `oauth`, `login`, `signin`, `signup`, `auth`, `checkpoint`,
-  `recaptcha`, `gstatic`);
- - **stays inside**: bot verification (`cloudflare.com`,
-  `cdn-cgi/challenge-platform`, `turnstile`, `hcaptcha.com`, `captcha`) —
- sending these to the system browser left the "I'm not a robot" overlay
- stuck over the app;
- - non-http schemes go through `Intent.parseUri` (with
-  `browser_fallback_url` fallback), and other http(s) domains open in the
- system browser. Return values matter: `false` = load in WebView.
-- `setDownloadListener` guesses the filename, warns if notifications are
- denied, enqueues a `DownloadManager.Request` with the page cookies and UA,
-  `VISIBILITY_HIDDEN` (the app draws its own notification), saves to
-  `Downloads/`, then calls `trackDownloadProgress`. Failures fall back to the
- system browser.
-- `WebChromeClient`: forwards progress; `onCreateWindow` renders popups in the
- **same** WebView (needed by verification challenges); `onShowFileChooser`
- forwards to `MainActivity.fileChooserLauncher` and clears the callback when
- cancelled.
+**Screens** (`ui/screens/`): `OfflineScreen(onRetryClick)` (signature kept for
+the Roborazzi test), `LoadErrorScreen` (main-frame errors only),
+`ArenaSettingsSheet`, `UpdateAvailableDialog`.
 
-**`UpdateAvailableDialog`** shows version, up to 600 characters of release
-notes, and opens the APK asset URL (or the release page) through
-`LocalUriHandler`.
-
-**`OfflineScreen`** is the centred Wi-Fi-off state with a Retry button that
-re-checks connectivity and reloads.
-
-**`SettingsBottomSheet`** (Material 3 modal sheet) contains four cards:
-
-1. *Push Notification Center*: requests `POST_NOTIFICATIONS` on API 33+ and
- sends a mock notification through `MyFirebaseMessagingService.sendNotification`.
-2. *Performance & Fluidity*: hardware-acceleration switch (changes the WebView
- layer type) and "Clear Cache & Cookies" (cache, history, all cookies, flush,
- reload home).
-3. *App Information*: version from `PackageManager` with `BuildConfig`
- fallback, "Check for updates", author link to `https://piboh.github.io/`.
-4. *GitHub Community & Feedback*: new issue / pull requests buttons.
-
-The footer prints the current page URL.
+**`ArenaSettingsSheet`** keeps every capability of the old sheet: appearance
+System/Light/Dark, notification permission + mock push, hardware acceleration,
+clear cache & cookies, version + manual update check, author/community links,
+active-page footer. The only addition is the persisted **Immersive** toggle.
 
 ### 5.2 `ReleaseUpdateChecker.kt`
 
@@ -278,12 +269,27 @@ Downloads channel never depends on it.
 
 ### 5.4 Theme
 
-`Theme.kt` defines Material 3 dark/light schemes from `Color.kt` and supports
-dynamic color on Android 12+, but `MainActivity` always calls
-`MyApplicationTheme(darkTheme = ..., dynamicColor = false)`. `Type.kt` only
-overrides `bodyLarge`. The real palette is the neutral black/white set used inline
-in `MainActivity` (`0xFF0A0A0A`, `0xFF141414`, `0xFFFAFAFA`,
-`0xFFA1A1AA`, `0xFFDC2626`), mirrored by the settings sheet palette.
+Arena Ultra has one source of truth for colour and geometry:
+`ui/theme/`.
+
+- `Color.kt` — `UltraPalette` (raw values) and `UltraColors` (role tokens:
+  `background #080810`, `backgroundElevated #0D0D18`, `surface #12121D`,
+  `glassOverlay` white at 5.5 %, `glassBorder` white at 10 %, `accent #A78BFA`,
+  `accentDeep #7C3AED`, `accentSecondary #65D5FF`, muted text scale, semantic
+  success/warning/error). Light polarity exists because the appearance
+  preference must also reach the page. `UltraTheme.colors` returns the active
+  set via `LocalUltraColors`.
+- `Type.kt` — `UltraTypography` (system stack, tight headline tracking,
+  `UltraEyebrow` for uppercase micro-labels).
+- `Dimens.kt` — `UltraRadius` (hairline/control/card/panel/sheet/pill),
+  `UltraSpacing` (4 dp grid), `UltraElevation`, `UltraShapes`.
+- `Theme.kt` — `ArenaUltraTheme` provides the Material 3 schemes built from
+  the same tokens; dynamic colour is intentionally unused. `MyApplicationTheme`
+  is kept as a compatibility wrapper for the Roborazzi test.
+
+Screens and components read `UltraTheme.colors`; they never hardcode hex. The
+old inline slate/sky palettes were removed. `isSystemInDarkTheme()` only feeds
+`AppPreferences.resolveDarkTheme` — the selection always wins.
 
 ---
 
@@ -439,6 +445,14 @@ file, only the section for that version.
 
 ## 10. Known limitations and traps
 
+- **Kotlin is currently unverified by a compiler in this repository's
+  automation**: the redesign was produced in an environment with no JDK and no
+  Android SDK (dl.google.com is unreachable), so nothing under `app/src/main`
+  has been assembled. First thing after pulling: `./gradlew assembleDebug`.
+  The web assets *were* verified (jsdom harness, §3); the Kotlin side was only
+  cross-checked symbolically (tree-sitter parse + repository-wide reference
+  scan). Treat any compile error as a bug in the redesign commit, not as
+  environment noise.
 - **Local builds need JDK 17+.** The only JDK on the owner's Windows machine is
  1.8, so compile errors cannot be reproduced locally; CI is the source of
  truth.
@@ -451,6 +465,12 @@ file, only the section for that version.
 - **Legacy webp icons are corrupt** (see §6).
 - **Firebase** has no configuration in the repo (§5.3): do not advertise push
  notifications in user-facing docs until a `google-services.json` exists.
+- **In-page selectors are fragile by nature**: `arena-ultra.js` depends on
+  arena.ai's class names for the sidebar/history (it only ever *adds*
+  attributes and styles; the hard fallbacks — native top bar and full-screen
+  error/empty states — do not depend on the page DOM). If the site changes its
+  markup, the panel and three-dots patches stop applying; the app keeps
+  working. The jsdom harness pins the contract the selectors rely on.
 - **GitHub API rate limit**: anonymous requests are limited to 60/h per IP; the
  updater fails silently, which is acceptable for a once-per-launch check.
 - **Release assets are overwritten** when the same tag is republished: this is
@@ -485,10 +505,10 @@ new app has no push backend.
 
 ---
 
-## 12. Appearance: theme preference and logo
+## 12. Appearance: theme preference, web sync and logo
 
-`MainActivity` owns a single appearance preference stored in the `arena_prefs`
-SharedPreferences file under `app_theme`:
+The appearance preference lives in `arena_prefs` under `app_theme` (plus the
+new `immersive_mode` boolean, same file):
 
 | Value | Meaning |
 |---|---|
@@ -496,48 +516,30 @@ SharedPreferences file under `app_theme`:
 | `light` | always light |
 | `dark` | always dark |
 
-Resolution happens once in `setContent`: `light`/`dark` win, otherwise
-`isSystemInDarkTheme()` decides. The resolved boolean drives three things that
-must stay in sync:
+Access goes through `core/AppPreferences.kt` (`loadThemePreference`,
+`saveThemePreference`, `resolveDarkTheme`) — no other file reads the raw
+`SharedPreferences`. Resolution happens in `MainActivity.setContent`; the
+resolved boolean feeds three things that must stay in sync:
 
-1. **Compose chrome** — `MyApplicationTheme(darkTheme = ...)` plus the sheet  palette (`sheetBackground`, `cardBackground`, `primaryText`,
-  `secondaryText`, `outline`, `buttonSurface`). Do not reintroduce the old
-  slate/sky-blue colours in new sheet UI.
-2. **System bars** — light status/navigation icons when the resolved theme is
- dark, dark icons when it is light (`WindowCompat.getInsetsController`).
-3. **Rendered site** — `applyWebTheme()` sets the WebView background and injects
-   the theme sync script, which only runs on `arena.ai`/`lmarena.ai` (external
-   auth pages are never touched). The script asks the site for its **native**
-   theme first: it writes the current mode (`light`/`dark`/`system`) into the
-   theme keys already present in `localStorage` plus the next-themes default
-   `theme`, dispatches a storage event, sets `data-theme`, `data-color-mode`,
-   `color-scheme` and the `light`/`dark` html class, then reloads once per
-   resolved theme so a provider such as next-themes can boot with its own
-   palette. A CSS inversion (`#android-app-theme`) is applied **only** when the
-   page polarity still does not match the request, so a site without a light
-   theme stays usable. A `sessionStorage` guard prevents reload loops. Theme
-   sync runs at creation, after every `onPageFinished` (through
-   `rememberUpdatedState`) and whenever the preference changes.
+1. **Compose chrome** — `ArenaUltraTheme(darkTheme = …)` and
+   `UltraTheme.colors`. Do not reintroduce hardcoded hex in screens.
+2. **System bars** — `WindowCompat.getInsetsController` with
+   `isAppearanceLightStatusBars/NavigationBars = !darkTheme`.
+3. **Rendered site** — `ArenaUltraInjector` (see §5.1): stylesheet first
+   (`arena-ultra.css`), then `arena-ultra-theme.js`, which only runs on
+   `arena.ai`/`lmarena.ai`. It asks the site for its **native** theme first,
+   mirrors polarity via `data-arena-theme`/`class=light|dark`, inverts only on
+   mismatch, and allows one guarded reload per resolved theme (sessionStorage
+   `arena-theme-sync`). Light inversion lives in `arena-ultra-theme.js` as
+   `#android-app-theme`, matching the previous behaviour.
 
-The settings sheet uses the neutral palette defined inline (`sheetBackground`
-`#0A0A0A`/`#FFFFFF`, `cardBackground`, `primaryText`, `secondaryText`,
-`outline`, `buttonSurface`): near-black/white surfaces, muted `Icons.Outlined.*`
-line icons, pill buttons (`RoundedCornerShape(50)`) and **no colored accent**,
-mirroring arena.ai on mobile. Do not reintroduce the old slate/sky-blue colors.
+Theme assets for chrome:
 
-Theme assets for the sheet:
+- `drawable/ic_arena_logo.xml` — white mark (dark surfaces, boot overlay);
+- `drawable/ic_arena_logo_light.xml` — same geometry, dark ink (light chrome).
 
-- `drawable/ic_arena_logo_dark.xml` — white mark for dark surfaces (alias of
-   `ic_arena_logo.xml`);
-- `drawable/ic_arena_logo_light.xml` — same geometry with `#0F172A` ink for the
-   sheet on light surfaces.
-
-`SettingsBottomSheet` picks the variant from the **resolved** theme. The
-**launcher icon** is deliberately different and theme-independent:
-`mipmap-anydpi-v26/ic_launcher*.xml` always shows the white mark on the dark
-adaptive background, has **no `<monochrome>` layer**, and therefore keeps the
-same colors when the app theme changes. Never point it at the theme-dependent
-logo drawables.
+The **launcher icon** is deliberately theme-independent (see §6). Never point
+it at the theme-dependent drawables.
 
 **Emoji policy**: emojis are **required** in `README.md` and `CHANGELOG.md`
 (section headings and user-facing bullets). Do not add them to Kotlin/UI
